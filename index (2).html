@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Geometry Dash - Neon Edition</title>
+<style>
+    body {
+        margin: 0;
+        overflow: hidden;
+        background: #0f0f0f;
+    }
+
+    canvas {
+        display: block;
+        margin: auto;
+        background: #141414;
+        box-shadow: 0 0 30px #00ffff;
+    }
+
+    #score {
+        position: absolute;
+        top: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        color: #00ffff;
+        font-family: Arial;
+        font-size: 24px;
+        text-shadow: 0 0 10px #00ffff;
+    }
+</style>
+</head>
+<body>
+
+<div id="score">0</div>
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = 400;
+
+let gravity = 0.9;
+let speed = 7;
+let score = 0;
+let gameOver = false;
+
+let player = {
+    x: 100,
+    y: 300,
+    size: 40,
+    dy: 0,
+    rotation: 0,
+    jumping: false
+};
+
+let spikes = [];
+let particles = [];
+
+function createSpike() {
+    spikes.push({
+        x: canvas.width,
+        y: 340,
+        size: 40
+    });
+}
+
+function drawPlayer() {
+    ctx.save();
+    ctx.translate(player.x + player.size/2, player.y + player.size/2);
+    ctx.rotate(player.rotation);
+    ctx.fillStyle = "#00ffff";
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = "#00ffff";
+    ctx.fillRect(-player.size/2, -player.size/2, player.size, player.size);
+    ctx.restore();
+}
+
+function drawSpikes() {
+    ctx.fillStyle = "#ff0055";
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = "#ff0055";
+
+    spikes.forEach(s => {
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(s.x + s.size/2, s.y - s.size);
+        ctx.lineTo(s.x + s.size, s.y);
+        ctx.closePath();
+        ctx.fill();
+    });
+}
+
+function updateSpikes() {
+    spikes.forEach(s => s.x -= speed);
+    spikes = spikes.filter(s => s.x + s.size > 0);
+
+    if (Math.random() < 0.02) createSpike();
+}
+
+function detectCollision() {
+    spikes.forEach(s => {
+        if (
+            player.x < s.x + s.size &&
+            player.x + player.size > s.x &&
+            player.y + player.size > s.y - s.size
+        ) {
+            explode();
+            gameOver = true;
+        }
+    });
+}
+
+function explode() {
+    for (let i = 0; i < 30; i++) {
+        particles.push({
+            x: player.x + player.size/2,
+            y: player.y + player.size/2,
+            dx: (Math.random() - 0.5) * 10,
+            dy: (Math.random() - 0.5) * 10,
+            life: 30
+        });
+    }
+}
+
+function drawParticles() {
+    ctx.fillStyle = "#00ffff";
+    particles.forEach(p => {
+        ctx.fillRect(p.x, p.y, 4, 4);
+    });
+}
+
+function updateParticles() {
+    particles.forEach(p => {
+        p.x += p.dx;
+        p.y += p.dy;
+        p.life--;
+    });
+    particles = particles.filter(p => p.life > 0);
+}
+
+function drawGround() {
+    ctx.fillStyle = "#222";
+    ctx.fillRect(0, 360, canvas.width, 40);
+}
+
+function jump() {
+    if (!player.jumping && !gameOver) {
+        player.dy = -17;
+        player.jumping = true;
+    }
+}
+
+function resetGame() {
+    player.y = 300;
+    player.dy = 0;
+    player.rotation = 0;
+    player.jumping = false;
+    spikes = [];
+    speed = 7;
+    score = 0;
+    gameOver = false;
+}
+
+function update() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (!gameOver) {
+        player.dy += gravity;
+        player.y += player.dy;
+
+        if (player.y >= 300) {
+            player.y = 300;
+            player.dy = 0;
+            player.jumping = false;
+        } else {
+            player.rotation += 0.15;
+        }
+
+        updateSpikes();
+        detectCollision();
+
+        score++;
+        if (score % 600 === 0) speed += 0.5;
+    }
+
+    updateParticles();
+
+    drawGround();
+    drawPlayer();
+    drawSpikes();
+    drawParticles();
+
+    document.getElementById("score").innerText = score;
+
+    if (gameOver && particles.length === 0) {
+        ctx.fillStyle = "white";
+        ctx.font = "40px Arial";
+        ctx.fillText("Toca para reiniciar", canvas.width/2 - 170, 200);
+    }
+
+    requestAnimationFrame(update);
+}
+
+document.addEventListener("keydown", e => {
+    if (e.code === "Space") jump();
+});
+
+document.addEventListener("click", () => {
+    if (gameOver) resetGame();
+    else jump();
+});
+
+update();
+</script>
+
+</body>
+</html>
